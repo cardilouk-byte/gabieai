@@ -1,0 +1,141 @@
+# Audit technique GAYB AI
+
+## Conclusion
+
+GAYB AI n'est pas déclaré terminé. Cette passe corrige les défauts démontrés par les tests et documente les fonctions réellement disponibles. Les critères qui exigent Windows, Ollama avec des GGUF, des microphones, Blender, FFmpeg ou des téléphones physiques ne sont pas validés dans le sandbox Linux.
+
+## Environnement et preuves
+
+- Sandbox : Debian 13, Python 3.12.14, 5 CPU logique, environ 5,9 Gio de RAM.
+- Présents : Django 5.1.15, DRF 3.17.2, requests 2.34.2, PySide6 6.12.1 et psutil 7.2.2 dans un environnement virtuel temporaire.
+- Absents : Ollama, fichiers GGUF, Windows, Blender, FFmpeg, micro, téléphones et émulateurs.
+- `manage.py test gaybai school` : **87 tests Django/SmartSchool réussis** ; `manage.py test` : **125 tests au total**, tests desktop inclus.
+- `manage.py check` : aucune erreur.
+- `makemigrations --check --dry-run` : aucune modification restante.
+- Tests desktop : **38 tests réussis**.
+- `pip check` : aucune dépendance cassée.
+- Intégration HTTP en loopback avec un serveur Ollama simulé + noyau + SQLite : réussie.
+- Cycle du gestionnaire en loopback — détecter, charger, tester et arrêter — : réussie avec Ollama simulé.
+- Smoke test PySide6 : bloqué par les bibliothèques système Qt absentes du sandbox (notamment `libGL.so.1`, `libEGL.so.1` et `libX11.so.6`).
+- Conversation avec un vrai modèle GGUF et coupure physique d'Internet : non exécutées, donc non validées.
+
+## Corrections appliquées
+
+- Correction de la migration initiale `school` : MRO `Model`/`AbstractUser`, création de `Classroom.main_teacher` avec `AddField` après `Teacher`.
+- Ajout de la migration générée `school/0002_alter_user_managers_alter_attendance_kind_and_more.py` pour aligner les modèles et les migrations.
+- Correction de `Conversation.role` : 9 caractères pour contenir `assistant`.
+- Remplacement de `User.objects.make_random_password()`, absent de Django 5, par `secrets.token_urlsafe(32)`.
+- Remplacement des filtres ORM impossibles sur la propriété Python `SchoolFee.balance` par une annotation `F(amount_due) - F(amount_paid)`.
+- Uniformisation des montants et moyennes à deux décimales.
+- Correction de l'injection de la mémoire dans le premier message système du prompt.
+- Conservation d'une vérification rétrocompatible pour les anciennes actions `assign_teacher_to_class`.
+- Passage d'Ollama en fournisseur par défaut ; Mistral n'est contacté que si `MISTRAL_API_KEY` est configuré.
+- Correction de deux tests obsolètes : structure imbriquée du résultat d'un outil et unicité `(student, subject, period)` des notes.
+
+## Gestion graphique des modèles
+
+- Onglet PySide6 `Modèles IA` dans la fenêtre GAYB, sans terminal.
+- Détection Ollama via `/api/tags` et `/api/ps`, avec nom, taille et état chargé/installé.
+- Scan récursif en lecture seule des dossiers GGUF configurés, notamment `%USERPROFILE%/Downloads/model yo`.
+- Préférences du modèle principal et des spécialités persistées dans SQLite et reconnectées au routeur du noyau.
+- Chargement, arrêt et test direct via Ollama ; aucune opération `pull`, `delete`, suppression ou déplacement de fichier.
+- Un modèle chargé à la fois par défaut ; refus si un autre modèle est actif, si la taille est inconnue ou si la RAM est insuffisante.
+- RAM via `psutil` et GPU via `nvidia-smi` lorsqu’il est disponible.
+- Les GGUF non enregistrés dans Ollama restent en lecture seule : leur exécution directe exige llama.cpp, qui n’est pas implémenté.
+- Les choix graphiques ne sont pas validés sur le PC utilisateur tant qu’Ollama et les fichiers réels ne sont pas disponibles ; le smoke test Qt reste bloqué par les bibliothèques système Qt manquantes dans le sandbox.
+
+## Matrice des 35 modules
+
+Les statuts `VALIDÉ` sont limités au comportement explicitement testé ; ils ne signifient pas que tout le module est complet.
+
+| Fonctionnalité | Code présent | Test exécuté | Offline | Résultat |
+|---|---|---|---|---|
+| 1. Noyau IA | Oui : `gaybai/agent.py`, `gayb/core.py` | 87 tests Django/SmartSchool + 38 desktop | Conditionnel : Ollama local requis | PARTIEL |
+| 2. Model Router | Oui : `gayb/model_router.py` | `tests/test_model_router.py` | Oui | VALIDÉ pour la logique de routage |
+| 3. Ollama | Oui : `gayb/ollama.py`, `gaybai/llm.py` | Tests unitaires, API de gestion simulée + loopback | Oui, serveur local requis | PARTIEL : aucun serveur Ollama réel |
+| 4. Modèles GGUF | Scan lecture seule + routeur | `test_gguf_scan_is_read_only` sur fixture | Non vérifiable sur les fichiers utilisateur | PARTIEL : détection testée, aucun GGUF réel disponible |
+| 5. Mémoire locale | Oui : SQLite et `gaybai/memory.py` | Tests SQLite et mémoire Django | Oui | PARTIEL : pas de mémoire sémantique Nomic |
+| 6. Conversation | Oui | Tests avec LLM simulé + loopback simulé | Conditionnel | PARTIEL : aucun modèle réel testé |
+| 7. Whisper | Non | Non | Non | NON IMPLÉMENTÉ |
+| 8. Piper TTS | Non | Non | Non | NON IMPLÉMENTÉ |
+| 9. Wake Word | Non | Non | Non | NON IMPLÉMENTÉ |
+| 10. Démarrage automatique Windows | Non | Non | Non | NON IMPLÉMENTÉ |
+| 11. Avatar 3D | Non | Non | Non | NON IMPLÉMENTÉ |
+| 12. Synchronisation labiale | Non | Non | Non | NON IMPLÉMENTÉ |
+| 13. Contrôle Windows | Non | Non | Non | NON IMPLÉMENTÉ |
+| 14. Navigateur / automatisation web | Non | Non | Non | NON IMPLÉMENTÉ |
+| 15. Gestion des fichiers | Non | Non | Non | NON IMPLÉMENTÉ |
+| 16. Vision | Routeur seulement | Test de routage uniquement | Conditionnel | PARTIEL : aucune analyse d'image réelle |
+| 17. Blender | Non | Non : binaire absent | Non | NON IMPLÉMENTÉ |
+| 18. Animation 2D | Non | Non | Non | NON IMPLÉMENTÉ |
+| 19. Création 3D | Non | Non | Non | NON IMPLÉMENTÉ |
+| 20. Production vidéo | Non | Non | Non | NON IMPLÉMENTÉ |
+| 21. FFmpeg | Non | Non : binaire absent | Non | NON IMPLÉMENTÉ |
+| 22. Documents Word/PDF | Non | Non | Non | NON IMPLÉMENTÉ |
+| 23. Excel | Non | Non | Non | NON IMPLÉMENTÉ |
+| 24. PowerPoint | Non | Non | Non | NON IMPLÉMENTÉ |
+| 25. Email | Non | Non | Non | NON IMPLÉMENTÉ |
+| 26. WhatsApp | Non | Non | Non | NON IMPLÉMENTÉ |
+| 27. SMS | Non | Non | Non | NON IMPLÉMENTÉ |
+| 28. Facebook | Non | Non | Non | NON IMPLÉMENTÉ |
+| 29. Instagram | Non | Non | Non | NON IMPLÉMENTÉ |
+| 30. TikTok | Non | Non | Non | NON IMPLÉMENTÉ |
+| 31. Agents spécialisés | Agent unique et outils Django | Tests des outils et permissions | Oui | PARTIEL : pas de multi-agents |
+| 32. Multi-appareils | Non | Non : aucun appareil ou émulateur | Non | NON IMPLÉMENTÉ |
+| 33. Sécurité Django | Oui : rôles, CSRF, audit, masquage | 87 tests Django/SmartSchool | Oui | VALIDÉ pour le périmètre testé |
+| 34. Sauvegardes automatiques | Non ; procedure manuelle documentée | Non | Oui | NON IMPLÉMENTÉ |
+| 35. Mode hors ligne | Fallback local et client Ollama | Fallback simulé + loopback simulé | Partiel | PARTIEL : coupure physique non testée |
+
+## Tests finaux demandés
+
+| Test | Résultat réel |
+|---|---|
+| Démarrer GAYB | PARTIEL : contrôles Django réussis ; interface graphique non lancée à cause des bibliothèques Qt système manquantes. |
+| Conversation vocale hors ligne | NON IMPLÉMENTÉ : STT/TTS local absent. |
+| Mot de réveil | NON IMPLÉMENTÉ. |
+| Poser une question | PARTIEL : tests avec modèle simulé seulement. |
+| Rechercher un document local | NON IMPLÉMENTÉ. |
+| Créer un fichier Word | NON IMPLÉMENTÉ. |
+| Créer un tableau Excel | NON IMPLÉMENTÉ. |
+| Ouvrir le navigateur localement | NON IMPLÉMENTÉ pour l'automatisation demandée. |
+| Ouvrir Blender | NON IMPLÉMENTÉ : Blender absent. |
+| Exécuter un script Blender | NON IMPLÉMENTÉ. |
+| Créer une scène 3D | NON IMPLÉMENTÉ. |
+| Lire un document | NON IMPLÉMENTÉ pour les formats demandés. |
+| Retrouver une ancienne conversation | PARTIEL : historique SQLite testé ; récupération Django testée indirectement. |
+| Utiliser la mémoire | PARTIEL : mémoire locale testée, Nomic absent. |
+| Afficher les tâches du tableau de bord | PARTIEL : tableau SmartSchool testé, centre LIVE ACTIVITY absent. |
+| Tester STOP | PARTIEL : arrêt coopératif testé dans le noyau, pas dans l'interface graphique. |
+
+## Multi-appareils
+
+Aucune association de téléphone, aucun test d'émulateur et aucune exécution distante n'ont été réalisés. Les applications Android/iOS, le serveur LAN authentifié, la synchronisation et les notifications ne sont pas livrés dans cette passe. Aucune exposition du sandbox sur le réseau ou Internet n'a été effectuée.
+
+## Dépendances
+
+- Python : `requirements.txt` pour Django/DRF/requests/dotenv ; `requirements-desktop.txt` pour PySide6/requests/psutil.
+- Systèmes à installer sur le PC cible : Python 3.11+, Ollama et les modèles GGUF choisis, puis Blender/FFmpeg/Whisper/Piper selon les modules futurs.
+- Aucun modèle n'est téléchargé automatiquement par le code.
+
+## Sauvegarde et restauration
+
+Arrêter le serveur avant de copier une base SQLite. Les sauvegardes contiennent des données personnelles et des hashes de mots de passe : les stocker chiffrées hors du dépôt Git.
+
+```bat
+python manage.py dumpdata --natural-foreign --natural-primary --output backup.json
+copy db.sqlite3 backup.sqlite3
+copy %USERPROFILE%\.gayb\gayb.sqlite3 backup-desktop.sqlite3
+```
+
+Restauration après avoir recréé le schéma :
+
+```bat
+python manage.py migrate
+python manage.py loaddata backup.json
+```
+
+La restauration desktop consiste à fermer GAYB puis à remplacer la copie de sa base SQLite par la sauvegarde correspondante.
+
+## Livrables encore manquants
+
+Application Windows complète, contrôle Windows réel, voix locale, wake word, avatar, studio créatif, clients mobiles, interface multi-appareils, centre de tâches temps réel et tests sur matériel physique ne sont pas finalisés. La prochaine passe devra obtenir un environnement Windows avec les modèles et logiciels réellement installés.

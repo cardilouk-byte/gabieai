@@ -1,0 +1,13 @@
+{
+  "ollama_url": "http://127.0.0.1:11434",
+  "database": ".gayb/gayb.sqlite3",
+  "gguf_directories": ["%USERPROFILE%/Downloads/model yo"],
+  "model_roles": {
+    "qwen3.5:4b": "conversation",
+    "gpt-oss:20b": "reasoning",
+    "deepseek-r1:1.5b": "reasoning",
+    "qwen3vl:2b": "vision",
+    "whisper-small": "speech_to_text",
+    "nomic-embed-text": "embeddings"
+  }
+}

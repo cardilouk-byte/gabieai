@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="ht">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SmartSchool - Jesyon lekòl la</title>
+<style>
+:root { --blue:#1e5aa8; --green:#2e7d32; --red:#c62828; --bg:#f4f6f9; }
+* { box-sizing:border-box; font-family:system-ui,'Segoe UI',sans-serif; }
+body { margin:0; background:var(--bg); color:#222; }
+header { background:var(--blue); color:#fff; padding:14px 22px; display:flex; justify-content:space-between; }
+header a { color:#fff; }
+main { max-width:1000px; margin:20px auto; padding:0 14px; }
+.card { background:#fff; border-radius:10px; box-shadow:0 1px 4px rgba(0,0,0,.08); padding:16px; margin-bottom:16px; }
+.tabs button { margin-right:6px; padding:10px 18px; border:0; border-radius:8px 8px 0 0; background:#dfe7f0; cursor:pointer; }
+.tabs button.active { background:var(--blue); color:#fff; }
+label { display:block; margin:8px 0 3px; font-size:.85rem; }
+select, input { padding:8px; border:1px solid #ccc; border-radius:6px; width:100%; }
+.row { display:flex; gap:10px; flex-wrap:wrap; }
+.row > div { flex:1; min-width:140px; }
+button.primary { margin-top:10px; padding:10px 18px; border:0; border-radius:8px; background:var(--green); color:#fff; cursor:pointer; }
+#msg { margin-top:10px; padding:8px 12px; border-radius:8px; display:none; }
+#msg.ok { display:block; background:#e0f2e0; color:var(--green); }
+#msg.err { display:block; background:#fdecea; color:var(--red); }
+table { width:100%; border-collapse:collapse; font-size:.9rem; }
+th, td { text-align:left; padding:6px 8px; border-bottom:1px solid #eee; }
+</style>
+</head>
+<body>
+<header>
+  <h1>SmartSchool - Jesyon lekòl la</h1>
+  <nav><a href="/">← Dashboard GAYB AI</a></nav>
+</header>
+<main>
+  {% csrf_token %}
+  <div class="tabs">
+    <button data-tab="grade" class="active">📝 Nòt</button>
+    <button data-tab="attendance">🗓 Absans</button>
+    <button data-tab="fees">💰 Peman</button>
+  </div>
+
+  <!-- NÒT -->
+  <section class="card" id="tab-grade">
+    <h2>Antre nòt</h2>
+    <div class="row">
+      <div><label>Klas</label><select id="g_class"></select></div>
+      <div><label>Elèv</label><select id="g_student"></select></div>
+      <div><label>Matiyè</label><select id="g_subject"></select></div>
+      <div><label>Peryòd</label>
+        <select id="g_period"><option>T1</option><option>T2</option><option>T3</option></select></div>
+      <div><label>Nòt /100</label><input id="g_score" type="number" min="0" max="100" step="0.25"></div>
+    </div>
+    <button class="primary" onclick="save('/api/grades/save/', {student_id:+gs().value, subject_id:+qs('#g_subject').value, period:qs('#g_period').value, score:qs('#g_score').value})">Anrejistre nòt la</button>
+  </section>
+
+  <!-- ABSANS -->
+  <section class="card" id="tab-attendance" style="display:none">
+    <h2>Make absans / reta</h2>
+    <div class="row">
+      <div><label>Klas</label><select id="a_class"></select></div>
+      <div><label>Elèv</label><select id="a_student"></select></div>
+      <div><label>Dat</label><input id="a_date" type="date"></div>
+      <div><label>Tip</label><select id="a_kind"><option value="absence">Absans</option><option value="retard">Reta</option></select></div>
+      <div><label>Jistifye?</label><select id="a_just"><option value="false">Non</option><option value="true">Wi</option></select></div>
+    </div>
+    <button class="primary" onclick="save('/api/attendance/save/', {student_id:+as().value, date:qs('#a_date').value, kind:qs('#a_kind').value, justified:qs('#a_just').value==='true'})">Make li</button>
+  </section>
+
+  <!-- PEMAN -->
+  <section class="card" id="tab-fees" style="display:none">
+    <h2>Frè lekòl ak peman</h2>
+    <div class="row">
+      <div><label>Elèv (chèche pa non)</label><input id="f_search" oninput="fillStudents('f_student', this.value, null)"></div>
+      <div><label>Elèv</label><select id="f_student"></select></div>
+      <div><label>Libellé</label><input id="f_label" placeholder="Scolarité T1"></div>
+      <div><label>Montan dû (HTG)</label><input id="f_due" type="number" min="0"></div>
+    </div>
+    <button class="primary" onclick="save('/api/fees/create/', {student_id:+qs('#f_student').value, label:qs('#f_label').value, amount_due:qs('#f_due').value})">Kreye frè a</button>
+    <h3>Peman</h3>
+    <div class="row">
+      <div><label>Frè (ID)</label><select id="p_fee"></select></div>
+      <div><label>Montan peye (HTG)</label><input id="p_amount" type="number" min="0"></div>
+    </div>
+    <button class="primary" onclick="save('/api/fees/pay/', {fee_id:+qs('#p_fee').value, amount:qs('#p_amount').value})">Anrejistre peman</button>
+    <h3>Lis frè yo</h3>
+    <table id="fees_table"><thead><tr><th>Elèv</th><th>Libellé</th><th>Dû</th><th>Peye</th><th>Restan</th></tr></thead><tbody></tbody></table>
+  </section>
+
+  <div id="msg"></div>
+</main>
+<script>
+const qs = s => document.querySelector(s);
+const gs = () => qs('#g_student'); const as = () => qs('#a_student');
+// Token CSRF Django: tout POST bezwen l (sekirite API)
+const CSRF = document.querySelector('[name=csrfmiddlewaretoken]')?.value || '';
+function show(id) {
+  ['grade','attendance','fees'].forEach(t => qs('#tab-'+t).style.display = t===id?'':'none');
+  document.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('active', b.dataset.tab===id));
+}
+document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => show(b.dataset.tab));
+function msg(ok, text) {
+  const m = qs('#msg'); m.textContent = text;
+  m.className = ok ? 'ok' : 'err';
+}
+async function save(url, body) {
+  const r = await fetch(url, {method:'POST',
+    headers:{'Content-Type':'application/json', 'X-CSRFToken': CSRF},
+    body: JSON.stringify(body)});
+  const d = await r.json();
+  if (!r.ok || d.ok === false) return msg(false, d.error || 'Erè.');
+  msg(true, 'Anrejistre avèk siksè: ' + JSON.stringify(d.result ?? d));
+  if (url.includes('fees')) loadFees();
+}
+async function fillClasses() {
+  const d = await (await fetch('/api/classes/')).json();
+  for (const id of ['g_class','a_class']) {
+    qs('#'+id).innerHTML = '<option value="">— Chwazi klas —</option>' +
+      d.classes.map(c => `<option value="${c.id}">${c.name}</option>`).join('');
+    qs('#'+id).onchange = e => fillStudents(id.replace('_class','_student'), '', e.target.value);
+  }
+}
+async function fillStudents(sel, term, classId) {
+  const p = new URLSearchParams(); if (term) p.set('q', term); if (classId) p.set('classroom', classId);
+  const d = await (await fetch('/api/students/?'+p)).json();
+  if (d.error) return msg(false, d.error);
+  qs('#'+sel).innerHTML = '<option value="">— Chwazi elèv —</option>' +
+    d.students.map(s => `<option value="${s.id}">${s.matricule} - ${s.first_name} ${s.last_name}</option>`).join('');
+}
+async function fillSubjects() {
+  const d = await (await fetch('/api/subjects/')).json();
+  qs('#g_subject').innerHTML = d.subjects.map(s => `<option value="${s.id}">${s.name} (${s.code})</option>`).join('');
+}
+async function loadFees() {
+  const d = await (await fetch('/api/fees/')).json();
+  qs('#fees_table tbody').innerHTML = d.fees.map(f =>
+    `<tr><td>${f.student}</td><td>${f.label}</td><td>${f.due}</td><td>${f.paid}</td><td>${f.balance}</td></tr>`).join('')
+    || '<tr><td colspan="5">Pa gen frè ankò.</td></tr>';
+  qs('#p_fee').innerHTML = '<option value="">— Chwazi frè —</option>' +
+    d.fees.map(f => `<option value="${f.id}">${f.student} - ${f.label} (restan ${f.balance})</option>`).join('');
+}
+qs('#a_date').valueAsDate = new Date();
+fillClasses(); fillSubjects(); loadFees();
+</script>
+</body>
+</html>

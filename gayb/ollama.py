@@ -121,17 +121,74 @@ class OllamaClient:
             {"model": model, "prompt": "", "keep_alive": 0, "stream": False},
         )
 
+    def pull_model(self, model: str, cancel_event=None, progress_callback=None) -> dict:
+        if not isinstance(model, str) or not model.strip():
+            raise ValueError("Le nom du modèle est vide.")
+        model = model.strip()
+        if cancel_event is not None and cancel_event.is_set():
+            raise TaskStoppedError("Le téléchargement a été annulé avant le début.")
+        try:
+            response = self.session.post(
+                f"{self.base_url}/api/pull",
+                json={"model": model, "stream": True},
+                stream=True,
+                timeout=self.timeout,
+            )
+        except requests.RequestException as exc:
+            raise OllamaUnavailableError("Impossible de contacter Ollama pour le téléchargement.") from exc
+        try:
+            if response.status_code != 200:
+                detail = getattr(response, "text", "")[:300]
+                raise OllamaError(f"Ollama /api/pull a renvoyé HTTP {response.status_code}{detail and ' : ' + detail}.")
+            last_chunk = {}
+            for raw_line in response.iter_lines():
+                if cancel_event is not None and cancel_event.is_set():
+                    raise TaskStoppedError("Le téléchargement a été annulé.")
+                if not raw_line:
+                    continue
+                if isinstance(raw_line, bytes):
+                    raw_line = raw_line.decode("utf-8")
+                try:
+                    chunk = json.loads(raw_line)
+                except (TypeError, ValueError) as exc:
+                    raise OllamaError("Ollama a renvoyé un progrès de téléchargement invalide.") from exc
+                if not isinstance(chunk, dict):
+                    raise OllamaError("Ollama a renvoyé un progrès de téléchargement invalide.")
+                if chunk.get("error"):
+                    raise OllamaError(f"Ollama : {chunk['error']}")
+                last_chunk = chunk
+                if progress_callback is not None:
+                    progress_callback(chunk)
+                if chunk.get("status") == "success" or chunk.get("done"):
+                    return chunk
+            if last_chunk:
+                return last_chunk
+            raise OllamaError("Ollama n’a renvoyé aucun progrès de téléchargement.")
+        finally:
+            close = getattr(response, "close", None)
+            if close:
+                close()
+
     def chat(
         self,
         model: str,
-        messages: Iterable[dict[str, str]],
+        messages: Iterable[dict[str, object]],
         cancel_event=None,
+        images: list[str] | None = None,
     ) -> str:
         if cancel_event is not None and cancel_event.is_set():
             raise TaskStoppedError("La tâche a été arrêtée avant l’appel à Ollama.")
+        message_list = [dict(message) for message in messages]
+        if images:
+            for message in reversed(message_list):
+                if message.get("role") == "user":
+                    message["images"] = list(images)
+                    break
+            else:
+                message_list.append({"role": "user", "content": "", "images": list(images)})
         payload = {
             "model": model,
-            "messages": list(messages),
+            "messages": message_list,
             "stream": True,
         }
         try:

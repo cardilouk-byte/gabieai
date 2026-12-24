@@ -11,6 +11,8 @@ class AvatarWidget(QWidget):
         self.setFixedSize(size, size)
         self.mode = mode
         self.speaking = False
+        self.gesture = "idle"
+        self._text = ""
         self._mouth_open = 0.0
         self._timer = QTimer(self)
         self._timer.timeout.connect(self._animate)
@@ -28,9 +30,22 @@ class AvatarWidget(QWidget):
         self.mode = mode
         self.update()
 
+    def set_gesture(self, gesture: str) -> None:
+        if gesture not in {"idle", "talk", "wave", "listen"}:
+            raise ValueError("Geste/avatar inconnu.")
+        self.gesture = gesture
+        self.update()
+
+    def speak_text(self, text: str) -> None:
+        self._text = text
+        self.set_gesture("talk")
+        self.set_speaking(True)
+        duration = max(1500, min(15000, len(text) * 70))
+        QTimer.singleShot(duration, lambda: self.set_speaking(False))
+
     def _animate(self) -> None:
         if self.speaking:
-            self._mouth_open = 0.5 + 0.5 * ((self._mouth_open + 0.35) % 1.0)
+            self._mouth_open = 0.5 + 0.5 * ((self._mouth_open + 0.35 + len(self._text) % 3 * 0.1) % 1.0)
             self.update()
 
     def paintEvent(self, event) -> None:  # noqa: ARG002
@@ -58,3 +73,9 @@ class AvatarWidget(QWidget):
         path.quadTo(side * 0.50, side * (0.70 + 0.12 * self._mouth_open), side * 0.30, side * 0.62)
         painter.setBrush(QColor("#071018"))
         painter.drawPath(path)
+        if self.gesture == "wave":
+            painter.setBrush(QColor("#d9f7ff"))
+            painter.drawEllipse(side * 0.78, side * 0.48, side * 0.14, side * 0.20)
+        elif self.gesture == "listen":
+            painter.setBrush(QColor("#35d6ff"))
+            painter.drawEllipse(side * 0.18, side * 0.42, side * 0.08, side * 0.16)

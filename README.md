@@ -369,3 +369,65 @@ python -m compileall -q gayb tests
 Les tests des nouveaux modules utilisent des doublures et un serveur loopback local.
 Ils ne remplacent pas les validations sur Windows avec micro, haut-parleurs, Ollama,
 Chromium, Blender et AUTOMATIC1111 réellement installés.
+
+---
+
+## GAYB AI Desktop — phase 3 : outils, LIVE et installation graphique
+
+### Nouveaux modules
+
+- **Outils** : gestion de fichiers dans une racine autorisée, création/lecture de
+  TXT, MD, CSV, DOCX, XLSX et PDF, analyse d’images avec un modèle Ollama vision,
+  analyse de documents et recherche Web facultative via DuckDuckGo.
+- **Tableau de bord** : modèle principal, messages, actions, tâches et état des appareils.
+- **LIVE CONTROL** : événements et actions réels rafraîchis automatiquement.
+- **Historique** : consultation et export JSON.
+- **Paramètres** : autostart Windows, avatar flottant, voix, mot de réveil et serveur appareils.
+- **Avatar flottant** : fenêtre Qt toujours au premier plan, déplaçable, avec animation
+  de bouche et gestes simples. La synchro labiale est approximative, pas phonémique exacte.
+- **Autostart Windows** : clé Run HKCU via `WindowsAutostart`, configurable dans Paramètres.
+
+### Installation graphique Windows
+
+Double-cliquer sur `installer.bat` lance `installer_gui.py` :
+
+1. crée `.venv-desktop` ;
+2. installe `requirements-desktop.txt` ;
+3. installe Chromium pour Playwright ;
+4. copie la configuration exemple si absente ;
+5. crée le raccourci bureau « GAYB AI ».
+
+L’autostart se règle ensuite dans **GAYB > Paramètres**. `uninstaller.bat` supprime le
+raccourci et l’autostart tout en conservant les fichiers et les données.
+
+### Nouveaux tests
+
+```bat
+python -m unittest discover -s tests -v
+DEBUG=True python manage.py test
+```
+
+La phase 3 porte le total local à **77 tests desktop** et **164 tests au total**.
+
+### Installation automatique des modèles Ollama
+
+Dans `config/gayb_desktop.json` :
+
+```json
+"features": {
+  "auto_install_enabled": true,
+  "auto_models": ["qwen3.5:4b", "qwen3vl:2b"]
+}
+```
+
+Au démarrage, GAYB demande une confirmation unique avant de télécharger les modèles
+absents. Le téléchargement utilise le vrai endpoint Ollama `/api/pull`, affiche la
+progression et vérifie ensuite que le modèle est bien enregistré. Aucun modèle existant
+n’est supprimé ou remplacé. Tu peux aussi utiliser **Modèles IA > Installer le modèle**
+avec le nom exact `nom:tag`.
+
+Le téléchargement réel nécessite Ollama démarré et une connexion Internet ; il n’a pas
+pu être validé dans le sandbox Linux, où Ollama est absent.
+Les tests des documents utilisent de vrais fichiers temporaires ; la vision et la
+recherche utilisent des clients simulés. Le smoke test Qt et l’installateur graphique
+restent à valider sur Windows avec les bibliothèques système disponibles.

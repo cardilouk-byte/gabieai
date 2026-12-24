@@ -25,6 +25,10 @@
     "image_gen_url": "http://127.0.0.1:7860",
     "device_server_enabled": false,
     "device_server_port": 8765,
-    "confirm_dangerous_actions": true
+    "confirm_dangerous_actions": true,
+    "files_root": "%USERPROFILE%/GAYB Files",
+    "floating_avatar": false,
+    "auto_install_enabled": true,
+    "auto_models": ["qwen3.5:4b", "qwen3vl:2b"]
   }
 }

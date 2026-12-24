@@ -41,12 +41,14 @@ class GaybCore:
         router: ModelRouter | None = None,
         system_prompt: str = DEFAULT_SYSTEM_PROMPT,
         model_manager=None,
+        events=None,
     ):
         self.client = client
         self.store = store
         self.router = router or ModelRouter()
         self.system_prompt = system_prompt
         self.model_manager = model_manager
+        self.events = events
 
     def _select_model(self, task: str, available_models: list[str]) -> str:
         if self.model_manager is not None:
@@ -68,6 +70,8 @@ class GaybCore:
         selected_task = task or infer_task(message)
         self.store.add_message("user", message.strip())
         self.store.add_action("chat", "running", detail=f"task={selected_task}")
+        if self.events is not None:
+            self.events.emit("chat_started", task=selected_task)
         try:
             available_models = self.client.list_models()
             model = self._select_model(selected_task, available_models)
@@ -88,6 +92,8 @@ class GaybCore:
                 raise OllamaError("Ollama a renvoyé une réponse vide ou invalide.")
             self.store.add_message("assistant", reply)
             self.store.add_action("chat", "completed", model=model)
+            if self.events is not None:
+                self.events.emit("chat_completed", model=model, task=selected_task)
             return {
                 "reply": reply,
                 "model": model,
@@ -96,9 +102,13 @@ class GaybCore:
             }
         except TaskStoppedError:
             self.store.add_action("chat", "stopped", detail=f"task={selected_task}")
+            if self.events is not None:
+                self.events.emit("chat_stopped", task=selected_task)
             raise
         except Exception as exc:
             self.store.add_action("chat", "failed", detail=str(exc)[:500])
+            if self.events is not None:
+                self.events.emit("chat_failed", error=str(exc)[:500])
             raise
 
     def remember(self, key: str, value: str) -> None:

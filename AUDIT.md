@@ -9,10 +9,10 @@ GAYB AI n'est pas déclaré « 100 % opérationnel ». La phase 2 ajoute les mod
 - Sandbox : Debian 13, Python 3.12.14, 5 CPU logique, environ 5,9 Gio de RAM.
 - Présents : Django 5.1.15, DRF 3.17.2, requests 2.34.2, PySide6 6.12.1 et psutil 7.2.2 dans un environnement virtuel temporaire.
 - Absents : Ollama, fichiers GGUF, Windows, Blender, FFmpeg, micro, téléphones et émulateurs.
-- `manage.py test gaybai school` : **87 tests Django/SmartSchool réussis** ; `manage.py test` : **153 tests au total**, tests desktop inclus.
+- `manage.py test gaybai school` : **87 tests Django/SmartSchool réussis** ; `manage.py test` : **164 tests au total**, tests desktop inclus.
 - `manage.py check` : aucune erreur.
 - `makemigrations --check --dry-run` : aucune modification restante.
-- Tests desktop : **66 tests réussis**.
+- Tests desktop : **77 tests réussis**.
 - `pip check` : aucune dépendance cassée.
 - Intégration HTTP en loopback avec un serveur Ollama simulé + noyau + SQLite : réussie.
 - Cycle du gestionnaire en loopback — détecter, charger, tester et arrêter — : réussie avec Ollama simulé.
@@ -53,27 +53,27 @@ Les statuts `VALIDÉ` sont limités au comportement explicitement testé ; ils n
 |---|---|---|---|---|
 | 1. Noyau IA | Oui : `gaybai/agent.py`, `gayb/core.py` | 87 tests Django/SmartSchool + 38 desktop | Conditionnel : Ollama local requis | PARTIEL |
 | 2. Model Router | Oui : `gayb/model_router.py` | `tests/test_model_router.py` | Oui | VALIDÉ pour la logique de routage |
-| 3. Ollama | Oui : `gayb/ollama.py`, `gaybai/llm.py` | Tests unitaires, API de gestion simulée + loopback | Oui, serveur local requis | PARTIEL : aucun serveur Ollama réel |
+| 3. Ollama | Oui : `gayb/ollama.py`, `gaybai/llm.py`, installation `/api/pull` automatique | Tests unitaires, progression et installation simulées | Oui, serveur Ollama + Internet requis | PARTIEL : aucun serveur Ollama réel dans le sandbox |
 | 4. Modèles GGUF | Scan lecture seule + routeur | `test_gguf_scan_is_read_only` sur fixture | Non vérifiable sur les fichiers utilisateur | PARTIEL : détection testée, aucun GGUF réel disponible |
 | 5. Mémoire locale | Oui : SQLite et `gaybai/memory.py` | Tests SQLite et mémoire Django | Oui | PARTIEL : pas de mémoire sémantique Nomic |
 | 6. Conversation | Oui | Tests avec LLM simulé + loopback simulé | Conditionnel | PARTIEL : aucun modèle réel testé |
 | 7. Whisper | Oui : `gayb/stt.py` | `test_listen_once_with_fake_audio_and_model` | Conditionnel : PortAudio/micro requis | PARTIEL : logique testée, micro non validé |
 | 8. Piper TTS | Oui : `gayb/tts.py`, repli Qt | Tests URL et speaker injecté | Conditionnel : modèle Piper/audio requis | PARTIEL : synthèse matériel non validée |
 | 9. Wake Word | Oui : logique dans `gayb/stt.py` | `test_wake_word_gates_commands` | Conditionnel : micro requis | PARTIEL : logique testée |
-| 10. Démarrage automatique Windows | Non | Non | Non | NON IMPLÉMENTÉ |
-| 11. Avatar 3D | Oui : widget Qt peint, modes 2D/3D | Compilation seulement | Non | PARTIEL : aucun rendu OpenGL/matériel validé |
-| 12. Synchronisation labiale | Animation générique de bouche | Compilation seulement | Non | PARTIEL : pas de synchronisation phonème |
+| 10. Démarrage automatique Windows | Oui : `WindowsAutostart` (clé Run HKCU) | Test avec registre simulé | Conditionnel : Windows requis | PARTIEL : implémenté, non validé sur Windows réel |
+| 11. Avatar 3D | Oui : widget Qt peint + `FloatingAvatar` toujours au premier plan | Compilation seulement | Non | PARTIEL : aucun rendu OpenGL/matériel validé |
+| 12. Synchronisation labiale | Animation de bouche pilotée par le texte et la parole | Compilation seulement | Non | PARTIEL : approximation, pas de synchronisation phonème exacte |
 | 13. Contrôle Windows | Oui : allowlist d'applications dans `gayb/automation.py` | Tests avec `popen` simulé | Conditionnel : Windows requis | PARTIEL : pas d'exécution arbitraire |
-| 14. Navigateur / automatisation web | Oui : `gayb/browser.py` avec Playwright | Tests de validation d'URL | Conditionnel : Chromium requis | PARTIEL : navigation réelle non validée |
-| 15. Gestion des fichiers | Non | Non | Non | NON IMPLÉMENTÉ |
-| 16. Vision | Routeur seulement | Test de routage uniquement | Conditionnel | PARTIEL : aucune analyse d'image réelle |
+| 14. Navigateur / automatisation web | Oui : `gayb/browser.py` + `gayb/search.py` | Tests URL et parser HTML simulé | Conditionnel : Chromium/Internet requis | PARTIEL : navigation et recherche réelles non validées |
+| 15. Gestion des fichiers | Oui : `FileManager` avec racine autorisée | Tests lecture/écriture/suppression/traversal | Oui | VALIDÉ pour le périmètre testé |
+| 16. Vision | Oui : `VisionAnalyzer` + images Ollama + documents | Tests avec client simulé et PNG réel | Conditionnel : modèle vision Ollama requis | PARTIEL : analyse réelle non validée |
 | 17. Blender | Oui : `BlenderController` headless | Test avec runner simulé | Conditionnel : binaire Blender requis | PARTIEL : exécution réelle non validée |
 | 18. Animation 2D | Non | Non | Non | NON IMPLÉMENTÉ |
 | 19. Création 3D | Script Blender headless + génération A1111 | Tests avec doublures | Conditionnel : Blender/A1111 requis | PARTIEL : pas d'éditeur de scène intégré |
 | 20. Production vidéo | Non | Non | Non | NON IMPLÉMENTÉ |
 | 21. FFmpeg | Non | Non : binaire absent | Non | NON IMPLÉMENTÉ |
-| 22. Documents Word/PDF | Non | Non | Non | NON IMPLÉMENTÉ |
-| 23. Excel | Non | Non | Non | NON IMPLÉMENTÉ |
+| 22. Documents Word/PDF | Oui : `DocumentManager` DOCX/PDF/TXT/MD/CSV | Tests de round-trip | Oui | VALIDÉ pour les formats testés |
+| 23. Excel | Oui : `DocumentManager` XLSX | Tests de round-trip | Oui | VALIDÉ pour le périmètre testé |
 | 24. PowerPoint | Non | Non | Non | NON IMPLÉMENTÉ |
 | 25. Email | Non | Non | Non | NON IMPLÉMENTÉ |
 | 26. WhatsApp | Non | Non | Non | NON IMPLÉMENTÉ |
@@ -137,6 +137,22 @@ python manage.py loaddata backup.json
 
 La restauration desktop consiste à fermer GAYB puis à remplacer la copie de sa base SQLite par la sauvegarde correspondante.
 
+## Phase 3 — outils, LIVE et installation
+
+- `FileManager`, `DocumentManager`, `VisionAnalyzer` et `WebSearch` sont implémentés avec tests unitaires ; la vision et la recherche réelles dépendent d’Ollama/Internet.
+- `LivePanel`, `DashboardPanel`, `HistoryPanel` et `SettingsPanel` affichent de vraies données du store, du bus d’événements, des tâches et du serveur appareils.
+- `FloatingAvatar` est une fenêtre Qt toujours au premier plan, déplaçable ; la synchro labiale reste une approximation textuelle, pas un alignement phonémique certifié.
+- `WindowsAutostart` utilise la clé Run HKCU avec tests de registre simulé ; l’autostart réel reste à valider sous Windows.
+- `installer_gui.py` et `uninstaller.bat` fournissent l’installation graphique, le raccourci et la désinstallation ; ils ne sont pas testés sur Windows dans ce sandbox.
+- Le smoke test Qt reste bloqué par les bibliothèques système absentes et l’impossibilité d’installer des paquets apt sans droits root.
+
+## Phase 4 — modèles Ollama automatiques
+
+- `OllamaClient.pull_model` utilise `/api/pull` avec streaming, progression et annulation.
+- `ModelManager.install_model` vérifie la présence du modèle après téléchargement ; `auto_install` ignore les modèles existants et respecte les refus.
+- L’installation automatique au démarrage demande une confirmation unique ; le bouton Modèles IA permet aussi une installation à la demande.
+- Tests : 77 desktop et 164 au total réussis. Le téléchargement réel reste bloqué par l’absence d’Ollama dans le sandbox.
+
 ## Livrables encore manquants
 
-Le démarrage automatique Windows, la synchronisation phonème réelle, la gestion de fichiers, la vision d'images réelle, la production vidéo/FFmpeg, les documents Office, les messages/réseaux sociaux, les clients mobiles, l'exposition LAN des appareils et les tests sur matériel physique ne sont pas finalisés. La phase 2 fournit des implémentations testables avec doublures pour la voix, l'avatar, les tâches, les permissions, le navigateur, Blender/A1111 et les appareils loopback ; la prochaine passe doit valider ces modules sur Windows avec les logiciels et périphériques réellement installés.
+La synchronisation phonème exacte, la production vidéo/FFmpeg, les messages/réseaux sociaux, les clients mobiles, l'exposition LAN des appareils et les tests sur matériel physique ne sont pas finalisés. Les modules phase 2/3 sont implémentés avec tests pour la logique, mais Windows, le micro, les haut-parleurs, Ollama réel, Chromium, Blender, A1111 et l’installateur graphique doivent encore être validés sur le PC cible.

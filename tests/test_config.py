@@ -46,6 +46,13 @@ class DesktopConfigTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 load_config(path)
 
+    def test_rejects_invalid_auto_models(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "config.json"
+            path.write_text(json.dumps({"features": {"auto_models": "qwen3.5:4b"}}), encoding="utf-8")
+            with self.assertRaises(ValueError):
+                load_config(path)
+
     def test_rejects_invalid_ollama_url(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "config.json"

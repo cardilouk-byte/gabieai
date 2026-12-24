@@ -2,23 +2,29 @@ from __future__ import annotations
 
 import argparse
 import sys
+from pathlib import Path
 
+from .autostart import WindowsAutostart
 from .automation import WindowsController
 from .browser import BrowserController
 from .config import load_config
 from .core import GaybCore
 from .creative import BlenderController, ImageGenerator
 from .devices import DeviceServer
+from .documents import DocumentManager
 from .events import EventBus
+from .files import FileManager
 from .model_manager import ModelManager
 from .model_router import ModelRouter
 from .ollama import OllamaClient
 from .resources import ResourceMonitor
+from .search import WebSearch
 from .security import PermissionManager
 from .storage import GaybStore
 from .stt import STTEngine
 from .tasks import TaskManager
 from .tts import TTSEngine
+from .vision import VisionAnalyzer
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -53,6 +59,7 @@ def main(argv=None) -> int:
         store = GaybStore(config.database)
         client = OllamaClient(config.ollama_url)
         router = ModelRouter(config.model_roles)
+        events = EventBus()
         model_manager = ModelManager(
             client,
             store,
@@ -60,8 +67,7 @@ def main(argv=None) -> int:
             resources=ResourceMonitor(),
             router=router,
         )
-        core = GaybCore(client, store, router, model_manager=model_manager)
-        events = EventBus()
+        core = GaybCore(client, store, router, model_manager=model_manager, events=events)
         task_manager = TaskManager()
         permissions = PermissionManager()
         permissions.set_confirmation_required(
@@ -85,6 +91,16 @@ def main(argv=None) -> int:
             task_manager=task_manager,
             permissions=permissions,
         )
+        files_root = Path(str(_feature(config, "files_root", str(Path.home() / "GAYB Files"))))
+        files = FileManager(files_root)
+        documents = DocumentManager(files_root, files=files)
+        if getattr(sys, "frozen", False):
+            autostart_command = f'"{sys.executable}"'
+        else:
+            main_path = Path(__file__).resolve().parent.parent / "main.py"
+            autostart_command = f'"{sys.executable}" "{main_path}"'
+        if args.config:
+            autostart_command += f' --config "{Path(args.config).expanduser().resolve()}"'
         services = {
             "events": events,
             "task_manager": task_manager,
@@ -100,6 +116,15 @@ def main(argv=None) -> int:
             "device_server": device_server,
             "avatar_enabled": bool(_feature(config, "avatar_enabled", True)),
             "avatar_mode": str(_feature(config, "avatar_mode", "3d")),
+            "files": files,
+            "documents": documents,
+            "vision": VisionAnalyzer(client, files, router=router, documents=documents),
+            "search": WebSearch(),
+            "autostart": WindowsAutostart(),
+            "autostart_command": autostart_command,
+            "floating_avatar": bool(_feature(config, "floating_avatar", False)),
+            "auto_install_enabled": bool(_feature(config, "auto_install_enabled", False)),
+            "auto_models": list(_feature(config, "auto_models", [])),
         }
         if bool(_feature(config, "device_server_enabled", False)):
             device_server.start()

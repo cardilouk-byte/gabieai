@@ -25,6 +25,10 @@ FEATURE_KEYS = {
     "device_server_enabled",
     "device_server_port",
     "confirm_dangerous_actions",
+    "files_root",
+    "floating_avatar",
+    "auto_install_enabled",
+    "auto_models",
 }
 
 
@@ -94,6 +98,13 @@ def load_config(path: str | Path | None = None) -> DesktopConfig:
     unknown_features = set(features) - FEATURE_KEYS
     if unknown_features:
         raise ValueError(f"Clés de fonctionnalités inconnues : {sorted(unknown_features)}")
+    if "auto_models" in features and (
+        not isinstance(features["auto_models"], list)
+        or not all(isinstance(item, str) and item.strip() for item in features["auto_models"])
+    ):
+        raise ValueError("auto_models doit être une liste de noms de modèles non vides.")
+    if "auto_install_enabled" in features and not isinstance(features["auto_install_enabled"], bool):
+        raise ValueError("auto_install_enabled doit être true ou false.")
     return DesktopConfig(
         ollama_url=ollama_url,
         database=_expand_path(database),

@@ -8,6 +8,7 @@ from PySide6.QtWidgets import (
     QHeaderView,
     QLabel,
     QLineEdit,
+    QMessageBox,
     QPlainTextEdit,
     QPushButton,
     QTableWidget,
@@ -80,12 +81,18 @@ class ModelManagerPanel(QWidget):
         self.load_button = QPushButton("Charger")
         self.unload_button = QPushButton("Arrêter")
         self.test_button = QPushButton("Tester")
+        self.install_input = QLineEdit()
+        self.install_input.setPlaceholderText("Modèle à installer, ex. qwen3.5:4b")
+        self.install_button = QPushButton("Installer le modèle")
         self.load_button.clicked.connect(self.load_selected)
         self.unload_button.clicked.connect(self.unload_selected)
         self.test_button.clicked.connect(self.test_selected)
+        self.install_button.clicked.connect(self.install_selected)
         actions.addWidget(self.load_button)
         actions.addWidget(self.unload_button)
         actions.addWidget(self.test_button)
+        actions.addWidget(self.install_input)
+        actions.addWidget(self.install_button)
         root.addLayout(actions)
 
         preferences = QHBoxLayout()
@@ -120,6 +127,7 @@ class ModelManagerPanel(QWidget):
             self.load_button,
             self.unload_button,
             self.test_button,
+            self.install_button,
             self.apply_role_button,
             self.main_button,
         ):
@@ -213,6 +221,26 @@ class ModelManagerPanel(QWidget):
 
     def _show_result(self, result: dict) -> None:
         self.output.appendPlainText(str(result))
+
+    def install_selected(self) -> None:
+        name = self.install_input.text().strip()
+        if not name:
+            self.status_label.setText("Écris le nom exact du modèle Ollama à installer.")
+            return
+        answer = QMessageBox.question(
+            self,
+            "Installer un modèle Ollama",
+            f"Télécharger le modèle '{name}' ? Cela peut occuper plusieurs Go.",
+            QMessageBox.Yes | QMessageBox.No,
+            QMessageBox.No,
+        )
+        if answer != QMessageBox.Yes:
+            return
+        self._run(
+            lambda: self.manager.install_model(name),
+            self._show_result,
+            refresh_after=True,
+        )
 
     def load_selected(self) -> None:
         name = self._selected_name()

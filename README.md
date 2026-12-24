@@ -320,3 +320,114 @@ Les tests de l'application Django existante restent disponibles avec :
 python -m pip install -r requirements.txt
 python manage.py test
 ```
+
+---
+
+## GAYB AI Desktop — phase 2 : modules interactifs
+
+La phase 2 étend le package `gayb/` sans modifier l’application SmartSchool :
+
+- **Voix locale** : STT Whisper avec `faster-whisper` + `sounddevice`, mot de réveil
+  optionnel, TTS Piper français avec repli sur `QTextToSpeech`.
+- **Avatar** : widget Qt avec animation de bouche pendant la synthèse vocale.
+- **Tâches** : tâches coopératives avec pause, reprise et arrêt.
+- **Sécurité** : confirmation des actions sensibles, décisions autorisées/refusées.
+- **Navigateur** : Playwright/Chromium pour ouvrir une URL, rechercher et capturer.
+- **Création** : scripts Blender headless et génération d’images via AUTOMATIC1111.
+- **Automatisation Windows** : ouverture limitée à une liste d’applications autorisées
+  (`notepad`, `calc`, `explorer`, `chrome`, `edge`) et URLs HTTP/HTTPS.
+- **Appareils** : serveur HTTP authentifié strictement limité au loopback
+  (`127.0.0.1` ou `::1`). Les actions distantes sur les tâches exigent une confirmation.
+  Aucun bind `0.0.0.0` n’est accepté.
+
+### Installation et préparation
+
+```bat
+py -m venv .venv-desktop
+.venv-desktop\Scripts\activate
+python -m pip install -r requirements-desktop.txt
+python -m playwright install chromium
+copy config\gayb_desktop.example.json config\gayb_desktop.json
+python setup_models.py
+```
+
+`setup_models.py` télécharge la voix Piper et le modèle Whisper. Ces téléchargements
+sont optionnels : sans eux, le TTS utilise les voix du système et le STT reste
+indisponible avec un message explicite.
+
+Les nouvelles clés sont regroupées dans `features` dans `config/gayb_desktop.json`.
+Le serveur appareils est désactivé par défaut. Il ne peut pas être exposé sur le LAN
+ou Internet par cette version.
+
+### Vérifications
+
+```bat
+python -m unittest discover -s tests -v
+python -m compileall -q gayb tests
+```
+
+Les tests des nouveaux modules utilisent des doublures et un serveur loopback local.
+Ils ne remplacent pas les validations sur Windows avec micro, haut-parleurs, Ollama,
+Chromium, Blender et AUTOMATIC1111 réellement installés.
+
+---
+
+## GAYB AI Desktop — phase 3 : outils, LIVE et installation graphique
+
+### Nouveaux modules
+
+- **Outils** : gestion de fichiers dans une racine autorisée, création/lecture de
+  TXT, MD, CSV, DOCX, XLSX et PDF, analyse d’images avec un modèle Ollama vision,
+  analyse de documents et recherche Web facultative via DuckDuckGo.
+- **Tableau de bord** : modèle principal, messages, actions, tâches et état des appareils.
+- **LIVE CONTROL** : événements et actions réels rafraîchis automatiquement.
+- **Historique** : consultation et export JSON.
+- **Paramètres** : autostart Windows, avatar flottant, voix, mot de réveil et serveur appareils.
+- **Avatar flottant** : fenêtre Qt toujours au premier plan, déplaçable, avec animation
+  de bouche et gestes simples. La synchro labiale est approximative, pas phonémique exacte.
+- **Autostart Windows** : clé Run HKCU via `WindowsAutostart`, configurable dans Paramètres.
+
+### Installation graphique Windows
+
+Double-cliquer sur `installer.bat` lance `installer_gui.py` :
+
+1. crée `.venv-desktop` ;
+2. installe `requirements-desktop.txt` ;
+3. installe Chromium pour Playwright ;
+4. copie la configuration exemple si absente ;
+5. crée le raccourci bureau « GAYB AI ».
+
+L’autostart se règle ensuite dans **GAYB > Paramètres**. `uninstaller.bat` supprime le
+raccourci et l’autostart tout en conservant les fichiers et les données.
+
+### Nouveaux tests
+
+```bat
+python -m unittest discover -s tests -v
+DEBUG=True python manage.py test
+```
+
+La phase 3 porte le total local à **77 tests desktop** et **164 tests au total**.
+
+### Installation automatique des modèles Ollama
+
+Dans `config/gayb_desktop.json` :
+
+```json
+"features": {
+  "auto_install_enabled": true,
+  "auto_models": ["qwen3.5:4b", "qwen3vl:2b"]
+}
+```
+
+Au démarrage, GAYB demande une confirmation unique avant de télécharger les modèles
+absents. Le téléchargement utilise le vrai endpoint Ollama `/api/pull`, affiche la
+progression et vérifie ensuite que le modèle est bien enregistré. Aucun modèle existant
+n’est supprimé ou remplacé. Tu peux aussi utiliser **Modèles IA > Installer le modèle**
+avec le nom exact `nom:tag`.
+
+Le téléchargement réel nécessite Ollama démarré et une connexion Internet ; il n’a pas
+pu être validé dans le sandbox Linux, où Ollama est absent.
+Les tests des documents utilisent de vrais fichiers temporaires ; la vision et la
+recherche utilisent des clients simulés. Le smoke test Qt et l’installateur graphique
+restent à valider sur Windows avec les bibliothèques système disponibles.

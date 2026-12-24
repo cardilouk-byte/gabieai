@@ -113,6 +113,34 @@ class ModelManager:
         self.store.set_setting(f"role_{role}", name)
         return {"status": "saved", "role": role, "model": name}
 
+    def install_model(self, name: str, cancel_event=None, progress_callback=None) -> dict[str, str]:
+        if not isinstance(name, str) or not name.strip():
+            raise ValueError("Le nom du modèle est vide.")
+        name = name.strip()
+        if name in self.client.list_models():
+            return {"status": "already_installed", "model": name}
+        self.client.pull_model(name, cancel_event=cancel_event, progress_callback=progress_callback)
+        if name not in self.client.list_models():
+            raise ModelManagerError(f"Le modèle '{name}' est absent après le téléchargement.")
+        return {"status": "installed", "model": name}
+
+    def auto_install(self, names, confirm_callback=None, cancel_event=None, progress_callback=None) -> list[dict[str, str]]:
+        if not isinstance(names, (list, tuple)):
+            raise ValueError("auto_models doit être une liste de noms de modèles.")
+        results = []
+        for name in names:
+            if not isinstance(name, str) or not name.strip():
+                raise ValueError("Chaque modèle automatique doit avoir un nom valide.")
+            name = name.strip()
+            if name in self.client.list_models():
+                results.append({"status": "already_installed", "model": name})
+                continue
+            if confirm_callback is not None and not confirm_callback(name):
+                results.append({"status": "refused", "model": name})
+                continue
+            results.append(self.install_model(name, cancel_event=cancel_event, progress_callback=progress_callback))
+        return results
+
     def load_model(self, name: str) -> dict[str, str]:
         detail = self._require_ollama_model(name)
         running = self.client.running_models()

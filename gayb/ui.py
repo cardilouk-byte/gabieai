@@ -3,13 +3,14 @@ from __future__ import annotations
 import html
 import threading
 
-from PySide6.QtCore import QThread, Signal
+from PySide6.QtCore import QThread, Qt, Signal
 from PySide6.QtWidgets import (
     QComboBox,
     QHBoxLayout,
     QLabel,
     QLineEdit,
     QMainWindow,
+    QMessageBox,
     QPlainTextEdit,
     QPushButton,
     QTabWidget,
@@ -18,9 +19,19 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from .avatar import AvatarWidget
 from .core import GaybCore
 from .model_ui import ModelManagerPanel
 from .ollama import TaskStoppedError
+from .panels import (
+    BrowserPanel,
+    CreativePanel,
+    DevicesPanel,
+    SecurityPanel,
+    TasksPanel,
+    VoicePanel,
+    Worker,
+)
 
 
 class ChatWorker(QThread):
@@ -51,14 +62,18 @@ class ChatWorker(QThread):
 
 
 class MainWindow(QMainWindow):
-    def __init__(self, core: GaybCore, model_manager=None):
+    def __init__(self, core: GaybCore, model_manager=None, services: dict | None = None):
         super().__init__()
         self.core = core
         self.model_manager = model_manager
+        self.services = services or {}
         self.model_panel: ModelManagerPanel | None = None
+        self.voice_panel: VoicePanel | None = None
+        self.avatar: AvatarWidget | None = None
         self._worker: ChatWorker | None = None
+        self._tts_worker: Worker | None = None
         self._cancel_event: threading.Event | None = None
-        self.setWindowTitle("GAYB AI — Noyau desktop")
+        self.setWindowTitle("GAYB AI")
         self.resize(1100, 720)
         self._build_ui()
         self._refresh_actions()
@@ -109,6 +124,9 @@ class MainWindow(QMainWindow):
         self.model_label = QLabel("Aucun modèle sélectionné")
         self.model_label.setWordWrap(True)
         side_panel.addWidget(self.model_label)
+        if self.services.get("avatar_enabled", True):
+            self.avatar = AvatarWidget(size=120, mode=self.services.get("avatar_mode", "3d"))
+            side_panel.addWidget(self.avatar, alignment=Qt.AlignCenter)
         side_panel.addWidget(QLabel("Journal des actions"))
         self.actions = QPlainTextEdit()
         self.actions.setReadOnly(True)
@@ -125,6 +143,30 @@ class MainWindow(QMainWindow):
             tabs.addTab(self.model_panel, "Modèles IA")
         else:
             tabs.addTab(QLabel("Gestionnaire de modèles non configuré."), "Modèles IA")
+        if self.services:
+            permissions = self.services.get("permissions")
+            if permissions is not None:
+                permissions.set_confirm_callback(self._confirm_action)
+                tabs.addTab(SecurityPanel(permissions), "Sécurité")
+            task_manager = self.services.get("task_manager")
+            if task_manager is not None:
+                tabs.addTab(TasksPanel(task_manager), "Tâches")
+            device_server = self.services.get("device_server")
+            if device_server is not None:
+                tabs.addTab(DevicesPanel(device_server), "Appareils")
+            browser = self.services.get("browser")
+            if browser is not None:
+                tabs.addTab(BrowserPanel(browser), "Navigateur")
+            blender = self.services.get("blender")
+            image_gen = self.services.get("image_gen")
+            if blender is not None and image_gen is not None:
+                tabs.addTab(CreativePanel(blender, image_gen), "Création")
+            stt = self.services.get("stt")
+            tts = self.services.get("tts")
+            if stt is not None and tts is not None:
+                self.voice_panel = VoicePanel(stt, tts)
+                self.voice_panel.voice_detected.connect(self.send_voice_message)
+                tabs.addTab(self.voice_panel, "Voix")
         root.addWidget(tabs, 1)
         self.setStyleSheet(
             """
@@ -179,10 +221,41 @@ class MainWindow(QMainWindow):
         self.stop_button.setEnabled(False)
         self._refresh_actions()
 
+    def _confirm_action(self, action: str, target: str) -> bool:
+        answer = QMessageBox.question(
+            self,
+            "Confirmation GAYB",
+            f"Autoriser l’action sensible « {action} »\nCible : {target or '—'} ?",
+            QMessageBox.Yes | QMessageBox.No,
+            QMessageBox.No,
+        )
+        return answer == QMessageBox.Yes
+
+    def send_voice_message(self, text: str) -> None:
+        self.input.setText(text)
+        self.send_message()
+
+    def _speak_reply(self, text: str) -> None:
+        tts = self.services.get("tts")
+        if tts is None or not tts.enabled:
+            return
+        if self._tts_worker is not None and self._tts_worker.isRunning():
+            return
+        if self.avatar is not None:
+            self.avatar.set_speaking(True)
+        self._tts_worker = Worker(lambda: tts.speak(text), self)
+        self._tts_worker.finished.connect(self._on_tts_finished)
+        self._tts_worker.start()
+
+    def _on_tts_finished(self) -> None:
+        if self.avatar is not None:
+            self.avatar.set_speaking(False)
+
     def _on_succeeded(self, result: dict) -> None:
         self._append_message("assistant", result["reply"])
         self.model_label.setText(f"Modèle : {result['model']} · Tâche : {result['task']}")
         self.status_label.setText("Réponse reçue")
+        self._speak_reply(result["reply"])
         self._finish_request()
 
     def _on_failed(self, error: str) -> None:
@@ -216,6 +289,11 @@ class MainWindow(QMainWindow):
         self.actions.setPlainText("\n".join(lines) if lines else "Aucune action.")
 
     def closeEvent(self, event) -> None:
+        if self._tts_worker is not None and self._tts_worker.isRunning():
+            if not self._tts_worker.wait(3000):
+                self.status_label.setText("Fermeture annulée — synthèse vocale active.")
+                event.ignore()
+                return
         if self._worker is not None and self._worker.isRunning():
             if self._cancel_event is not None:
                 self._cancel_event.set()

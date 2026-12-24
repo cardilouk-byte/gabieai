@@ -2,11 +2,30 @@ from __future__ import annotations
 
 import json
 import os
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from urllib.parse import urlparse
 
 from .model_router import VALID_ROLES
+
+
+FEATURE_KEYS = {
+    "stt_enabled",
+    "stt_language",
+    "stt_model_size",
+    "wake_word_enabled",
+    "wake_phrase",
+    "tts_enabled",
+    "tts_voice",
+    "avatar_enabled",
+    "avatar_mode",
+    "browser_headless",
+    "blender_path",
+    "image_gen_url",
+    "device_server_enabled",
+    "device_server_port",
+    "confirm_dangerous_actions",
+}
 
 
 @dataclass(frozen=True)
@@ -15,6 +34,7 @@ class DesktopConfig:
     database: Path
     model_roles: dict[str, str]
     gguf_directories: tuple[Path, ...] = ()
+    features: dict[str, object] = field(default_factory=dict)
 
 
 def _validate_ollama_url(value: str) -> str:
@@ -43,7 +63,7 @@ def load_config(path: str | Path | None = None) -> DesktopConfig:
             data = json.load(handle)
     if not isinstance(data, dict):
         raise ValueError("Le fichier de configuration GAYB doit contenir un objet JSON.")
-    unknown_keys = set(data) - {"ollama_url", "database", "model_roles", "gguf_directories"}
+    unknown_keys = set(data) - {"ollama_url", "database", "model_roles", "gguf_directories", "features"}
     if unknown_keys:
         raise ValueError(f"Clés de configuration inconnues : {sorted(unknown_keys)}")
     ollama_url = _validate_ollama_url(
@@ -68,9 +88,16 @@ def load_config(path: str | Path | None = None) -> DesktopConfig:
     for name, role in model_roles.items():
         if not isinstance(name, str) or not isinstance(role, str) or role not in VALID_ROLES:
             raise ValueError(f"Rôle de modèle invalide pour '{name}'.")
+    features = data.get("features", {})
+    if not isinstance(features, dict):
+        raise ValueError("features doit être un objet JSON.")
+    unknown_features = set(features) - FEATURE_KEYS
+    if unknown_features:
+        raise ValueError(f"Clés de fonctionnalités inconnues : {sorted(unknown_features)}")
     return DesktopConfig(
         ollama_url=ollama_url,
         database=_expand_path(database),
         model_roles=dict(model_roles),
         gguf_directories=tuple(_expand_path(item) for item in gguf_directories),
+        features=dict(features),
     )

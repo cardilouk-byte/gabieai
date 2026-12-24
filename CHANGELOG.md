@@ -24,3 +24,14 @@
 - Ajout du chargement, de l’arrêt et du test direct des modèles Ollama, avec refus de surcharge et de modèles incompatibles.
 - Ajout du scan GGUF en lecture seule et de la configuration `gguf_directories`.
 - Validation locale : 87 tests Django/SmartSchool et 38 tests desktop réussis (125 au total avec `manage.py test`) ; aucun modèle réel ni interface Qt n’a été validé dans le sandbox.
+
+## Desktop phase 2 — modules interactifs
+
+- Ajout du bus d’événements, du gestionnaire de tâches coopératives et du gestionnaire de permissions avec confirmation.
+- Ajout du STT Whisper local, du mot de réveil optionnel et du TTS Piper avec repli Qt.
+- Ajout de l’avatar Qt animé, des panneaux Tâches, Sécurité, Appareils, Navigateur, Création et Voix.
+- Ajout de Playwright, Blender headless, AUTOMATIC1111 et de l’ouverture d’applications Windows sur allowlist.
+- Ajout du serveur/client appareils authentifié, strictement loopback, avec confirmation pour les actions distantes.
+- Ajout de `main.py`, `lancer-gayb.bat` et `setup_models.py` ; l’installateur Windows installe aussi Chromium.
+- Validation locale : 66 tests desktop et 153 tests au total avec `manage.py test` réussis.
+- Les validations avec micro, haut-parleurs, Windows, Ollama réel, Chromium, Blender et A1111 restent à faire sur le PC cible.

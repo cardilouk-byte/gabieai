@@ -9,5 +9,22 @@
     "qwen3vl:2b": "vision",
     "whisper-small": "speech_to_text",
     "nomic-embed-text": "embeddings"
+  },
+  "features": {
+    "stt_enabled": true,
+    "stt_language": "fr",
+    "stt_model_size": "small",
+    "wake_word_enabled": false,
+    "wake_phrase": "reveille toi gayb",
+    "tts_enabled": true,
+    "tts_voice": "fr_FR-siwis-medium",
+    "avatar_enabled": true,
+    "avatar_mode": "3d",
+    "browser_headless": false,
+    "blender_path": "",
+    "image_gen_url": "http://127.0.0.1:7860",
+    "device_server_enabled": false,
+    "device_server_port": 8765,
+    "confirm_dangerous_actions": true
   }
 }

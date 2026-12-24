@@ -2,21 +2,22 @@
 
 ## Conclusion
 
-GAYB AI n'est pas déclaré terminé. Cette passe corrige les défauts démontrés par les tests et documente les fonctions réellement disponibles. Les critères qui exigent Windows, Ollama avec des GGUF, des microphones, Blender, FFmpeg ou des téléphones physiques ne sont pas validés dans le sandbox Linux.
+GAYB AI n'est pas déclaré « 100 % opérationnel ». La phase 2 ajoute les modules voix, avatar, tâches, permissions, navigateur, création, automatisation Windows et appareils loopback, mais les critères qui exigent Windows, Ollama avec des GGUF, des microphones, Blender, FFmpeg, Chromium ou des téléphones physiques ne sont pas validés dans le sandbox Linux.
 
 ## Environnement et preuves
 
 - Sandbox : Debian 13, Python 3.12.14, 5 CPU logique, environ 5,9 Gio de RAM.
 - Présents : Django 5.1.15, DRF 3.17.2, requests 2.34.2, PySide6 6.12.1 et psutil 7.2.2 dans un environnement virtuel temporaire.
 - Absents : Ollama, fichiers GGUF, Windows, Blender, FFmpeg, micro, téléphones et émulateurs.
-- `manage.py test gaybai school` : **87 tests Django/SmartSchool réussis** ; `manage.py test` : **125 tests au total**, tests desktop inclus.
+- `manage.py test gaybai school` : **87 tests Django/SmartSchool réussis** ; `manage.py test` : **153 tests au total**, tests desktop inclus.
 - `manage.py check` : aucune erreur.
 - `makemigrations --check --dry-run` : aucune modification restante.
-- Tests desktop : **38 tests réussis**.
+- Tests desktop : **66 tests réussis**.
 - `pip check` : aucune dépendance cassée.
 - Intégration HTTP en loopback avec un serveur Ollama simulé + noyau + SQLite : réussie.
 - Cycle du gestionnaire en loopback — détecter, charger, tester et arrêter — : réussie avec Ollama simulé.
 - Smoke test PySide6 : bloqué par les bibliothèques système Qt absentes du sandbox (notamment `libGL.so.1`, `libEGL.so.1` et `libX11.so.6`).
+- Phase 2 : `faster-whisper`, `piper-tts` et `playwright` s'installent ; `sounddevice` reste bloqué par l'absence de PortAudio dans le sandbox. Les tests voix utilisent donc un flux audio et un modèle simulés.
 - Conversation avec un vrai modèle GGUF et coupure physique d'Internet : non exécutées, donc non validées.
 
 ## Corrections appliquées
@@ -56,19 +57,19 @@ Les statuts `VALIDÉ` sont limités au comportement explicitement testé ; ils n
 | 4. Modèles GGUF | Scan lecture seule + routeur | `test_gguf_scan_is_read_only` sur fixture | Non vérifiable sur les fichiers utilisateur | PARTIEL : détection testée, aucun GGUF réel disponible |
 | 5. Mémoire locale | Oui : SQLite et `gaybai/memory.py` | Tests SQLite et mémoire Django | Oui | PARTIEL : pas de mémoire sémantique Nomic |
 | 6. Conversation | Oui | Tests avec LLM simulé + loopback simulé | Conditionnel | PARTIEL : aucun modèle réel testé |
-| 7. Whisper | Non | Non | Non | NON IMPLÉMENTÉ |
-| 8. Piper TTS | Non | Non | Non | NON IMPLÉMENTÉ |
-| 9. Wake Word | Non | Non | Non | NON IMPLÉMENTÉ |
+| 7. Whisper | Oui : `gayb/stt.py` | `test_listen_once_with_fake_audio_and_model` | Conditionnel : PortAudio/micro requis | PARTIEL : logique testée, micro non validé |
+| 8. Piper TTS | Oui : `gayb/tts.py`, repli Qt | Tests URL et speaker injecté | Conditionnel : modèle Piper/audio requis | PARTIEL : synthèse matériel non validée |
+| 9. Wake Word | Oui : logique dans `gayb/stt.py` | `test_wake_word_gates_commands` | Conditionnel : micro requis | PARTIEL : logique testée |
 | 10. Démarrage automatique Windows | Non | Non | Non | NON IMPLÉMENTÉ |
-| 11. Avatar 3D | Non | Non | Non | NON IMPLÉMENTÉ |
-| 12. Synchronisation labiale | Non | Non | Non | NON IMPLÉMENTÉ |
-| 13. Contrôle Windows | Non | Non | Non | NON IMPLÉMENTÉ |
-| 14. Navigateur / automatisation web | Non | Non | Non | NON IMPLÉMENTÉ |
+| 11. Avatar 3D | Oui : widget Qt peint, modes 2D/3D | Compilation seulement | Non | PARTIEL : aucun rendu OpenGL/matériel validé |
+| 12. Synchronisation labiale | Animation générique de bouche | Compilation seulement | Non | PARTIEL : pas de synchronisation phonème |
+| 13. Contrôle Windows | Oui : allowlist d'applications dans `gayb/automation.py` | Tests avec `popen` simulé | Conditionnel : Windows requis | PARTIEL : pas d'exécution arbitraire |
+| 14. Navigateur / automatisation web | Oui : `gayb/browser.py` avec Playwright | Tests de validation d'URL | Conditionnel : Chromium requis | PARTIEL : navigation réelle non validée |
 | 15. Gestion des fichiers | Non | Non | Non | NON IMPLÉMENTÉ |
 | 16. Vision | Routeur seulement | Test de routage uniquement | Conditionnel | PARTIEL : aucune analyse d'image réelle |
-| 17. Blender | Non | Non : binaire absent | Non | NON IMPLÉMENTÉ |
+| 17. Blender | Oui : `BlenderController` headless | Test avec runner simulé | Conditionnel : binaire Blender requis | PARTIEL : exécution réelle non validée |
 | 18. Animation 2D | Non | Non | Non | NON IMPLÉMENTÉ |
-| 19. Création 3D | Non | Non | Non | NON IMPLÉMENTÉ |
+| 19. Création 3D | Script Blender headless + génération A1111 | Tests avec doublures | Conditionnel : Blender/A1111 requis | PARTIEL : pas d'éditeur de scène intégré |
 | 20. Production vidéo | Non | Non | Non | NON IMPLÉMENTÉ |
 | 21. FFmpeg | Non | Non : binaire absent | Non | NON IMPLÉMENTÉ |
 | 22. Documents Word/PDF | Non | Non | Non | NON IMPLÉMENTÉ |
@@ -81,7 +82,7 @@ Les statuts `VALIDÉ` sont limités au comportement explicitement testé ; ils n
 | 29. Instagram | Non | Non | Non | NON IMPLÉMENTÉ |
 | 30. TikTok | Non | Non | Non | NON IMPLÉMENTÉ |
 | 31. Agents spécialisés | Agent unique et outils Django | Tests des outils et permissions | Oui | PARTIEL : pas de multi-agents |
-| 32. Multi-appareils | Non | Non : aucun appareil ou émulateur | Non | NON IMPLÉMENTÉ |
+| 32. Multi-appareils | Serveur/client HTTP authentifié, loopback uniquement | Tests loopback dans `test_devices.py` | Oui en loopback | PARTIEL : aucun bind LAN/Internet, aucun appareil physique |
 | 33. Sécurité Django | Oui : rôles, CSRF, audit, masquage | 87 tests Django/SmartSchool | Oui | VALIDÉ pour le périmètre testé |
 | 34. Sauvegardes automatiques | Non ; procedure manuelle documentée | Non | Oui | NON IMPLÉMENTÉ |
 | 35. Mode hors ligne | Fallback local et client Ollama | Fallback simulé + loopback simulé | Partiel | PARTIEL : coupure physique non testée |
@@ -138,4 +139,4 @@ La restauration desktop consiste à fermer GAYB puis à remplacer la copie de sa
 
 ## Livrables encore manquants
 
-Application Windows complète, contrôle Windows réel, voix locale, wake word, avatar, studio créatif, clients mobiles, interface multi-appareils, centre de tâches temps réel et tests sur matériel physique ne sont pas finalisés. La prochaine passe devra obtenir un environnement Windows avec les modèles et logiciels réellement installés.
+Le démarrage automatique Windows, la synchronisation phonème réelle, la gestion de fichiers, la vision d'images réelle, la production vidéo/FFmpeg, les documents Office, les messages/réseaux sociaux, les clients mobiles, l'exposition LAN des appareils et les tests sur matériel physique ne sont pas finalisés. La phase 2 fournit des implémentations testables avec doublures pour la voix, l'avatar, les tâches, les permissions, le navigateur, Blender/A1111 et les appareils loopback ; la prochaine passe doit valider ces modules sur Windows avec les logiciels et périphériques réellement installés.

@@ -320,3 +320,52 @@ Les tests de l'application Django existante restent disponibles avec :
 python -m pip install -r requirements.txt
 python manage.py test
 ```
+
+---
+
+## GAYB AI Desktop — phase 2 : modules interactifs
+
+La phase 2 étend le package `gayb/` sans modifier l’application SmartSchool :
+
+- **Voix locale** : STT Whisper avec `faster-whisper` + `sounddevice`, mot de réveil
+  optionnel, TTS Piper français avec repli sur `QTextToSpeech`.
+- **Avatar** : widget Qt avec animation de bouche pendant la synthèse vocale.
+- **Tâches** : tâches coopératives avec pause, reprise et arrêt.
+- **Sécurité** : confirmation des actions sensibles, décisions autorisées/refusées.
+- **Navigateur** : Playwright/Chromium pour ouvrir une URL, rechercher et capturer.
+- **Création** : scripts Blender headless et génération d’images via AUTOMATIC1111.
+- **Automatisation Windows** : ouverture limitée à une liste d’applications autorisées
+  (`notepad`, `calc`, `explorer`, `chrome`, `edge`) et URLs HTTP/HTTPS.
+- **Appareils** : serveur HTTP authentifié strictement limité au loopback
+  (`127.0.0.1` ou `::1`). Les actions distantes sur les tâches exigent une confirmation.
+  Aucun bind `0.0.0.0` n’est accepté.
+
+### Installation et préparation
+
+```bat
+py -m venv .venv-desktop
+.venv-desktop\Scripts\activate
+python -m pip install -r requirements-desktop.txt
+python -m playwright install chromium
+copy config\gayb_desktop.example.json config\gayb_desktop.json
+python setup_models.py
+```
+
+`setup_models.py` télécharge la voix Piper et le modèle Whisper. Ces téléchargements
+sont optionnels : sans eux, le TTS utilise les voix du système et le STT reste
+indisponible avec un message explicite.
+
+Les nouvelles clés sont regroupées dans `features` dans `config/gayb_desktop.json`.
+Le serveur appareils est désactivé par défaut. Il ne peut pas être exposé sur le LAN
+ou Internet par cette version.
+
+### Vérifications
+
+```bat
+python -m unittest discover -s tests -v
+python -m compileall -q gayb tests
+```
+
+Les tests des nouveaux modules utilisent des doublures et un serveur loopback local.
+Ils ne remplacent pas les validations sur Windows avec micro, haut-parleurs, Ollama,
+Chromium, Blender et AUTOMATIC1111 réellement installés.
